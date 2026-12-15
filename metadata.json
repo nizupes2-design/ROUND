@@ -1,0 +1,6 @@
+{
+  "name": "ROUND — Luxury Streetwear",
+  "description": "Digital catalog and lookbook for ROUND heavyweight 260 GSM luxury streetwear T-shirts. Explore Drop 01, inspect mockups, check live size availability, and order directly on Instagram.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
