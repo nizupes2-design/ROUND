@@ -152,10 +152,20 @@ export default function App() {
 
   const isSingleProductCatalog = products.length === 1;
   const flagshipProduct = products[0];
+  const marqueeText =
+    'DROP 01 LIVE • 260 GSM HEAVYWEIGHT COTTON • LIMITED EDITION • DM TO ORDER • ';
 
   return (
     <div className="min-h-screen flex flex-col">
       <Header />
+
+      {/* 4. Infinite Scrolling Marquee */}
+      <div className="marquee-wrapper w-full overflow-hidden bg-[#111113] text-white py-2.5 border-y border-white/10">
+        <div className="marquee-track text-[11px] sm:text-xs font-semibold tracking-[0.2em] uppercase whitespace-nowrap">
+          <span>{marqueeText.repeat(6)}</span>
+          <span aria-hidden="true">{marqueeText.repeat(6)}</span>
+        </div>
+      </div>
 
       <main className="flex-1">
         <section
@@ -163,16 +173,18 @@ export default function App() {
           aria-labelledby="storefront-heading"
           className="mx-auto max-w-[1200px] px-4 sm:px-6 pt-8 sm:pt-12"
         >
-          <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 pb-8 sm:pb-10">
+          <div className="reveal-up flex flex-col md:flex-row md:items-end justify-between gap-6 pb-8 sm:pb-10">
             <div className="max-w-xl">
               <div className="flex items-center gap-2 text-xs font-medium text-[#111113]/55">
-                <span className="font-semibold text-[#E61919]">Drop 01</span>
+                {/* 5. Pulsing Live Stock Dot */}
+                <span className="live-pulse-dot" aria-hidden="true" />
+                <span className="font-semibold text-[#E61919]">Drop 01 Live</span>
                 <span aria-hidden="true">·</span>
                 <span>Heavyweight 260 GSM</span>
                 <span aria-hidden="true">·</span>
-                <span className="tabular-nums">
+                <span className="tabular-nums font-semibold text-[#111113]/80">
                   {totalDropPieces}{' '}
-                  {totalDropPieces === 1 ? 'piece' : 'pieces'} available
+                  {totalDropPieces === 1 ? 'piece' : 'pieces'} left
                 </span>
               </div>
               <h1
@@ -212,17 +224,22 @@ export default function App() {
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6 lg:gap-7 items-stretch">
-            {filteredProducts.map((product) => (
-              <ProductCard
+            {filteredProducts.map((product, index) => (
+              <div
                 key={product.id}
-                product={product}
-                stockBySize={product.stockBySize}
-                onSelect={(selected) => openProductModal(selected, 0)}
-              />
+                className="reveal-up flex"
+                style={{ animationDelay: `${Math.min(index * 90, 450)}ms` }}
+              >
+                <ProductCard
+                  product={product}
+                  stockBySize={product.stockBySize}
+                  onSelect={(selected) => openProductModal(selected, 0)}
+                />
+              </div>
             ))}
 
             {isSingleProductCatalog && flagshipProduct && (
-              <div className="hidden sm:flex lg:col-span-2 liquid-glass rounded-[28px] p-5 lg:p-6 flex-col justify-between gap-5">
+              <div className="hidden sm:flex lg:col-span-2 liquid-glass rounded-[28px] p-5 lg:p-6 flex-col justify-between gap-5 reveal-up">
                 <div className="flex items-start justify-between gap-4">
                   <div>
                     <p className="text-xs font-semibold tracking-wide text-[#E61919]">
@@ -293,7 +310,9 @@ export default function App() {
           </div>
         </section>
 
-        <CraftSection />
+        <div className="reveal-up" style={{ animationDelay: '220ms' }}>
+          <CraftSection />
+        </div>
       </main>
 
       <footer className="border-t border-[#111113]/[0.07] bg-white/50 backdrop-blur-md">
