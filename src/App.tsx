@@ -27,7 +27,6 @@ export default function App() {
   } | null>(null);
   const toastTimerRef = useRef<number | null>(null);
 
-  // Fetch live products from Supabase REST API
   useEffect(() => {
     let isMounted = true;
 
@@ -54,12 +53,16 @@ export default function App() {
           const flatlay = row.images?.flatlay || hero;
           const edition: EditionTag =
             row.tag === 'Core Edition' ? 'Core Edition' : 'Limited Drop';
+          const numericPrice = Number(row.price) || 699;
+          const productTitle = row.name || 'ROUND Tee';
 
           return {
             ...STATIC_PRODUCTS[0],
             id: String(row.id),
-            name: row.name || 'ROUND Tee',
-            price: Number(row.price) || 699,
+            name: productTitle,
+            title: productTitle,
+            price: numericPrice,
+            priceInr: numericPrice,
             edition,
             gsm: row.gsm || '260 GSM',
             details: Array.isArray(row.details) ? row.details : [],
@@ -67,24 +70,23 @@ export default function App() {
             slides: [
               {
                 src: hero,
-                alt: `${row.name} — Studio Hero View`,
+                alt: `${productTitle} — Studio Hero View`,
                 label: '01 · Studio Front',
               },
               {
                 src: lookbook,
-                alt: `${row.name} — Lookbook Back View`,
+                alt: `${productTitle} — Lookbook Back View`,
                 label: '02 · Lookbook Back Artwork',
               },
               {
                 src: flatlay,
-                alt: `${row.name} — Flat-Lay & Packaging`,
+                alt: `${productTitle} — Flat-Lay & Packaging`,
                 label: '03 · Flat-Lay & Brand Box',
               },
             ],
-          } as Product;
+          } as unknown as Product;
         });
 
-        // Show live Supabase products together with your existing static catalog (or replace if you prefer)
         setProducts([...mappedProducts, ...STATIC_PRODUCTS]);
       } catch (err) {
         console.error('Could not load live products from Supabase:', err);
@@ -156,7 +158,6 @@ export default function App() {
       <Header />
 
       <main className="flex-1">
-        {/* Direct Digital Catalog — No Preloader */}
         <section
           id="collection"
           aria-labelledby="storefront-heading"
@@ -210,7 +211,6 @@ export default function App() {
             )}
           </div>
 
-          {/* Responsive Liquid Glass Catalog Grid */}
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6 lg:gap-7 items-stretch">
             {filteredProducts.map((product) => (
               <ProductCard
@@ -221,7 +221,6 @@ export default function App() {
               />
             ))}
 
-            {/* Companion Lookbook & Packaging Previews when catalog has 1 model */}
             {isSingleProductCatalog && flagshipProduct && (
               <div className="hidden sm:flex lg:col-span-2 liquid-glass rounded-[28px] p-5 lg:p-6 flex-col justify-between gap-5">
                 <div className="flex items-start justify-between gap-4">
@@ -297,7 +296,6 @@ export default function App() {
         <CraftSection />
       </main>
 
-      {/* Minimalist Lookbook Footer */}
       <footer className="border-t border-[#111113]/[0.07] bg-white/50 backdrop-blur-md">
         <div className="mx-auto max-w-[1200px] px-4 sm:px-6 py-8 flex flex-col sm:flex-row items-center justify-between gap-4">
           <div className="flex items-center gap-4">
@@ -321,7 +319,6 @@ export default function App() {
         </div>
       </footer>
 
-      {/* Interactive 3-Mockup Product Detail Sheet */}
       <ProductModal
         product={activeProduct}
         initialSlideIndex={modalInitialSlide}
@@ -329,7 +326,6 @@ export default function App() {
         onOrderCopied={handleOrderCopied}
       />
 
-      {/* Liquid Glass Clipboard & Redirect Toast */}
       <Toast message={toastState?.message ?? null} detail={toastState?.detail} />
     </div>
   );
