@@ -7,13 +7,17 @@ import { ProductModal } from './components/ProductModal';
 import { ResilientImage } from './components/ResilientImage';
 import { RoundLogo } from './components/RoundLogo';
 import { Toast } from './components/Toast';
-import { INSTAGRAM_HANDLE, INSTAGRAM_PROFILE_URL, PRODUCTS } from './data/products';
+import { INSTAGRAM_HANDLE, INSTAGRAM_PROFILE_URL, PRODUCTS as STATIC_PRODUCTS } from './data/products';
 import type { EditionTag, Product } from './types/store';
 import { getTotalStock } from './utils/storeLogic';
 
 type FilterMode = 'ALL' | EditionTag;
 
+const SUPABASE_URL = 'https://lmrqvkfquwkdzzczwohu.supabase.co';
+const SUPABASE_ANON_KEY = 'sb_publishable_CqNbaVri11CTWShtmTGKig_V5IwtGsG';
+
 export default function App() {
+  const [products, setProducts] = useState<Product[]>(STATIC_PRODUCTS);
   const [editionFilter, setEditionFilter] = useState<FilterMode>('ALL');
   const [activeProductId, setActiveProductId] = useState<string | null>(null);
   const [modalInitialSlide, setModalInitialSlide] = useState<number>(0);
@@ -22,6 +26,76 @@ export default function App() {
     detail?: string;
   } | null>(null);
   const toastTimerRef = useRef<number | null>(null);
+
+  // Fetch live products from Supabase REST API
+  useEffect(() => {
+    let isMounted = true;
+
+    async function fetchLiveProducts() {
+      try {
+        const res = await fetch(
+          `${SUPABASE_URL}/rest/v1/products?select=*&is_active=eq.true&order=created_at.desc`,
+          {
+            headers: {
+              apikey: SUPABASE_ANON_KEY,
+              Authorization: `Bearer ${SUPABASE_ANON_KEY}`,
+            },
+          }
+        );
+
+        if (!res.ok) return;
+        const rows = await res.json();
+
+        if (!isMounted || !Array.isArray(rows) || rows.length === 0) return;
+
+        const mappedProducts: Product[] = rows.map((row: any) => {
+          const hero = row.images?.hero || '';
+          const lookbook = row.images?.lookbook || hero;
+          const flatlay = row.images?.flatlay || hero;
+          const edition: EditionTag =
+            row.tag === 'Core Edition' ? 'Core Edition' : 'Limited Drop';
+
+          return {
+            ...STATIC_PRODUCTS[0],
+            id: String(row.id),
+            name: row.name || 'ROUND Tee',
+            price: Number(row.price) || 699,
+            edition,
+            gsm: row.gsm || '260 GSM',
+            details: Array.isArray(row.details) ? row.details : [],
+            stockBySize: row.stock || { S: 0, M: 0, L: 0, XL: 0, XXL: 0 },
+            slides: [
+              {
+                src: hero,
+                alt: `${row.name} — Studio Hero View`,
+                label: '01 · Studio Front',
+              },
+              {
+                src: lookbook,
+                alt: `${row.name} — Lookbook Back View`,
+                label: '02 · Lookbook Back Artwork',
+              },
+              {
+                src: flatlay,
+                alt: `${row.name} — Flat-Lay & Packaging`,
+                label: '03 · Flat-Lay & Brand Box',
+              },
+            ],
+          } as Product;
+        });
+
+        // Show live Supabase products together with your existing static catalog (or replace if you prefer)
+        setProducts([...mappedProducts, ...STATIC_PRODUCTS]);
+      } catch (err) {
+        console.error('Could not load live products from Supabase:', err);
+      }
+    }
+
+    fetchLiveProducts();
+    return () => {
+      isMounted = false;
+    };
+  }, []);
 
   useEffect(() => {
     return () => {
@@ -32,22 +106,22 @@ export default function App() {
   }, []);
 
   const activeProduct: Product | null = useMemo(
-    () => PRODUCTS.find((p) => p.id === activeProductId) ?? null,
-    [activeProductId]
+    () => products.find((p) => p.id === activeProductId) ?? null,
+    [products, activeProductId]
   );
 
   const filteredProducts = useMemo(() => {
-    if (editionFilter === 'ALL') return PRODUCTS;
-    return PRODUCTS.filter((p) => p.edition === editionFilter);
-  }, [editionFilter]);
+    if (editionFilter === 'ALL') return products;
+    return products.filter((p) => p.edition === editionFilter);
+  }, [products, editionFilter]);
 
   const totalDropPieces = useMemo(
     () =>
-      PRODUCTS.reduce(
+      products.reduce(
         (sum, product) => sum + getTotalStock(product.stockBySize),
         0
       ),
-    []
+    [products]
   );
 
   const openProductModal = (product: Product, slideIndex: number = 0) => {
@@ -74,8 +148,8 @@ export default function App() {
     { id: 'Core Edition', label: 'Core Edition' },
   ];
 
-  const isSingleProductCatalog = PRODUCTS.length === 1;
-  const flagshipProduct = PRODUCTS[0];
+  const isSingleProductCatalog = products.length === 1;
+  const flagshipProduct = products[0];
 
   return (
     <div className="min-h-screen flex flex-col">
@@ -136,7 +210,7 @@ export default function App() {
             )}
           </div>
 
-          {/* Responsive Liquid Glass Catalog Grid (automatically expands as new models are added to PRODUCTS) */}
+          {/* Responsive Liquid Glass Catalog Grid */}
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6 lg:gap-7 items-stretch">
             {filteredProducts.map((product) => (
               <ProductCard
@@ -147,7 +221,7 @@ export default function App() {
               />
             ))}
 
-            {/* Companion Lookbook & Packaging Previews of this single drop when catalog has 1 model */}
+            {/* Companion Lookbook & Packaging Previews when catalog has 1 model */}
             {isSingleProductCatalog && flagshipProduct && (
               <div className="hidden sm:flex lg:col-span-2 liquid-glass rounded-[28px] p-5 lg:p-6 flex-col justify-between gap-5">
                 <div className="flex items-start justify-between gap-4">
@@ -173,7 +247,7 @@ export default function App() {
                   <button
                     type="button"
                     onClick={() => openProductModal(flagshipProduct, 1)}
-                    aria-label="Inspect Lookbook Back View of Vahayil Vakkachan Oversized Tee"
+                    aria-label={`Inspect Lookbook Back View of ${flagshipProduct.name}`}
                     className="group relative rounded-[20px] overflow-hidden bg-[#EFEFF3] min-h-[260px] lg:min-h-[340px] text-left cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#E61919]"
                   >
                     <ResilientImage
@@ -193,7 +267,7 @@ export default function App() {
                   <button
                     type="button"
                     onClick={() => openProductModal(flagshipProduct, 2)}
-                    aria-label="Inspect Flat-Lay and Packaging Mockup of Vahayil Vakkachan Oversized Tee"
+                    aria-label={`Inspect Flat-Lay and Packaging Mockup of ${flagshipProduct.name}`}
                     className="group relative rounded-[20px] overflow-hidden bg-[#EFEFF3] min-h-[260px] lg:min-h-[340px] text-left cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#E61919]"
                   >
                     <ResilientImage
