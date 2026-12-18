@@ -392,12 +392,29 @@
         const canvas = cropper.getCroppedCanvas({
           maxWidth: isLogo ? 1200 : 1800,
           maxHeight: isLogo ? 600 : 900,
-          fillColor: isLogo ? 'transparent' : '#ffffff'
+          fillColor: isLogo ? 'transparent' : '#ffffff',
+          imageSmoothingEnabled: true,
+          imageSmoothingQuality: 'high',
         });
+
+        if (!canvas) {
+          throw new Error('Could not crop image. Please wait a second for the image to load and try again.');
+        }
+
         const mime = isLogo ? 'image/png' : 'image/jpeg';
         const ext = isLogo ? 'png' : 'jpg';
 
-        const blob = await new Promise(resolve => canvas.toBlob(resolve, mime, 0.92));
+        const blob = await new Promise((resolve, reject) => {
+          canvas.toBlob(
+            (b) => {
+              if (b) resolve(b);
+              else reject(new Error('Failed to create image file.'));
+            },
+            mime,
+            0.92
+          );
+        });
+
         const folder = isLogo ? 'logos' : 'banners';
         const publicUrl = await uploadBlob(blob, folder, ext);
 
