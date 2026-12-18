@@ -53,6 +53,22 @@
       </div>
     </header>
 
+    <!-- Customer Orders Section -->
+    <section class="bg-white border border-neutral-200 rounded-2xl p-5 shadow-sm space-y-4">
+      <div class="flex items-center justify-between">
+        <div>
+          <h2 class="text-base font-bold">Customer Orders</h2>
+          <p class="text-xs text-neutral-500">Live orders from your website</p>
+        </div>
+        <button onclick="loadOrders()" class="text-xs font-semibold bg-neutral-100 hover:bg-neutral-200 px-3 py-1.5 rounded-lg">
+          ↻ Refresh
+        </button>
+      </div>
+      <div id="orders-list" class="space-y-3">
+        <p class="text-sm text-neutral-400">Loading orders...</p>
+      </div>
+    </section>
+
     <!-- Brand & Logo Settings -->
     <section class="bg-white border border-neutral-200 rounded-2xl p-5 shadow-sm space-y-4">
       <h2 class="text-base font-bold">Brand & Logo Settings</h2>
@@ -148,6 +164,7 @@
 
     const sb = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
     const SIZES = ['S', 'M', 'L', 'XL', 'XXL'];
+    const ORDER_STATUSES = ['Pending', 'Confirmed', 'Shipped', 'Delivered'];
 
     // Auth Check
     async function checkAuth() {
@@ -155,6 +172,7 @@
       if (session) {
         document.getElementById('login-screen').classList.add('hidden');
         document.getElementById('dashboard').classList.remove('hidden');
+        loadOrders();
         loadSettings();
         loadProducts();
       } else {
@@ -191,6 +209,74 @@
       if (error) throw error;
       const { data } = sb.storage.from('brand-assets').getPublicUrl(path);
       return data.publicUrl;
+    }
+
+    // Load Customer Orders
+    async function loadOrders() {
+      const list = document.getElementById('orders-list');
+      const { data, error } = await sb
+        .from('orders')
+        .select('*')
+        .order('created_at', { ascending: false });
+
+      if (error) {
+        list.innerHTML = `<p class="text-xs text-red-600">Error loading orders: ${error.message}</p>`;
+        return;
+      }
+
+      if (!data || !data.length) {
+        list.innerHTML = '<p class="text-sm text-neutral-400">No orders yet.</p>';
+        return;
+      }
+
+      list.innerHTML = '';
+      data.forEach(o => {
+        const statusColor =
+          o.status === 'Delivered' ? 'bg-green-100 text-green-700' :
+          o.status === 'Shipped' ? 'bg-blue-100 text-blue-700' :
+          o.status === 'Confirmed' ? 'bg-amber-100 text-amber-700' :
+          'bg-red-100 text-red-700';
+
+        const card = document.createElement('div');
+        card.className = 'border border-neutral-200 rounded-xl p-4 bg-neutral-50 space-y-2';
+        card.innerHTML = `
+          <div class="flex flex-wrap items-start justify-between gap-2">
+            <div>
+              <h3 class="font-bold text-sm text-neutral-900">${o.customer_name}</h3>
+              <p class="text-xs text-neutral-500">
+                <a href="tel:${o.phone}" class="underline hover:text-neutral-900">${o.phone}</a> ·
+                ${new Date(o.created_at).toLocaleString()}
+              </p>
+            </div>
+            <div class="flex items-center gap-2">
+              <select onchange="updateOrderStatus('${o.id}', this.value)"
+                class="text-xs font-semibold px-2.5 py-1 rounded-lg border-0 ${statusColor} cursor-pointer">
+                ${ORDER_STATUSES.map(st => `<option value="${st}" ${o.status === st ? 'selected' : ''}>${st}</option>`).join('')}
+              </select>
+              <button onclick="deleteOrder('${o.id}')" class="text-xs text-red-600 font-semibold px-2 py-1 rounded-lg hover:bg-red-50">
+                Delete
+              </button>
+            </div>
+          </div>
+          <div class="text-xs text-neutral-700 bg-white border border-neutral-200 rounded-lg p-2.5 space-y-1">
+            <p><span class="font-semibold">Item:</span> ${o.product_name} — Size <span class="font-bold">${o.size}</span> × ${o.quantity}</p>
+            <p><span class="font-semibold">Total:</span> ₹${o.price}</p>
+            <p><span class="font-semibold">Address:</span> ${o.address}</p>
+          </div>
+        `;
+        list.appendChild(card);
+      });
+    }
+
+    async function updateOrderStatus(id, status) {
+      await sb.from('orders').update({ status }).eq('id', id);
+      loadOrders();
+    }
+
+    async function deleteOrder(id) {
+      if (!confirm('Delete this order?')) return;
+      await sb.from('orders').delete().eq('id', id);
+      loadOrders();
     }
 
     // Load Brand Settings
