@@ -34,11 +34,16 @@ export function ProductModal({
   const [isDragging, setIsDragging] = useState(false);
   const pointerStartX = useRef<number | null>(null);
 
-  // Order form states
+  // Courier-ready order form states
   const [showOrderForm, setShowOrderForm] = useState(false);
   const [customerName, setCustomerName] = useState('');
+  const [houseName, setHouseName] = useState('');
+  const [place, setPlace] = useState('');
+  const [city, setCity] = useState('');
+  const [district, setDistrict] = useState('');
+  const [stateName, setStateName] = useState('Kerala');
+  const [pinCode, setPinCode] = useState('');
   const [phone, setPhone] = useState('');
-  const [address, setAddress] = useState('');
   const [quantity, setQuantity] = useState(1);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [orderError, setOrderError] = useState<string | null>(null);
@@ -127,8 +132,17 @@ export function ProductModal({
 
   const handleSubmitOrder = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!customerName.trim() || !phone.trim() || !address.trim()) {
-      setOrderError('Please fill in your name, phone number, and delivery address.');
+    if (
+      !customerName.trim() ||
+      !houseName.trim() ||
+      !place.trim() ||
+      !city.trim() ||
+      !district.trim() ||
+      !stateName.trim() ||
+      !pinCode.trim() ||
+      !phone.trim()
+    ) {
+      setOrderError('Please fill in all address fields so we can courier your order.');
       return;
     }
 
@@ -137,6 +151,8 @@ export function ProductModal({
 
     try {
       const totalPrice = product.priceInr * quantity;
+      const formattedAddress = `${houseName.trim()}\n${place.trim()}\n${city.trim()}\n${district.trim()}, ${stateName.trim()} – ${pinCode.trim()}`;
+
       const res = await fetch(`${SUPABASE_URL}/rest/v1/orders`, {
         method: 'POST',
         headers: {
@@ -148,7 +164,7 @@ export function ProductModal({
         body: JSON.stringify({
           customer_name: customerName.trim(),
           phone: phone.trim(),
-          address: address.trim(),
+          address: formattedAddress,
           product_name: product.title,
           size: selectedSize,
           quantity,
@@ -163,7 +179,7 @@ export function ProductModal({
       }
 
       setOrderSuccess(true);
-      const orderSummary = `Order: ${product.title} | Size: ${selectedSize} | Qty: ${quantity} | Total: ${formatINR(totalPrice)} | Name: ${customerName.trim()} | Phone: ${phone.trim()}`;
+      const orderSummary = `${customerName.trim()}\n${formattedAddress}\nPhone: ${phone.trim()}\nOrder: ${product.title} (${selectedSize} × ${quantity}) — ${formatINR(totalPrice)}`;
       void copyTextToClipboard(orderSummary);
     } catch (err: any) {
       setOrderError(err?.message || 'Something went wrong. Please try again.');
@@ -222,10 +238,7 @@ export function ProductModal({
                 }}
               >
                 {slides.map((slide, idx) => (
-                  <div
-                    key={slide.id}
-                    className="w-full h-full shrink-0 relative"
-                  >
+                  <div key={slide.id} className="w-full h-full shrink-0 relative">
                     <ResilientImage
                       src={slide.src}
                       alt={slide.alt}
@@ -246,7 +259,7 @@ export function ProductModal({
                   goPrev();
                 }}
                 aria-label="Previous mockup"
-                className="absolute left-3 top-1/2 -translate-y-1/2 z-10 w-10 h-10 rounded-full liquid-glass flex items-center justify-center text-[#111113] hover:scale-105 active:scale-95 transition-transform cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#E61919]"
+                className="absolute left-3 top-1/2 -translate-y-1/2 z-10 w-10 h-10 rounded-full liquid-glass flex items-center justify-center text-[#111113] hover:scale-105 active:scale-95 transition-transform cursor-pointer"
               >
                 <ChevronLeft className="w-5 h-5 stroke-[2]" aria-hidden="true" />
               </button>
@@ -258,34 +271,26 @@ export function ProductModal({
                   goNext();
                 }}
                 aria-label="Next mockup"
-                className="absolute right-3 top-1/2 -translate-y-1/2 z-10 w-10 h-10 rounded-full liquid-glass flex items-center justify-center text-[#111113] hover:scale-105 active:scale-95 transition-transform cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#E61919]"
+                className="absolute right-3 top-1/2 -translate-y-1/2 z-10 w-10 h-10 rounded-full liquid-glass flex items-center justify-center text-[#111113] hover:scale-105 active:scale-95 transition-transform cursor-pointer"
               >
                 <ChevronRight className="w-5 h-5 stroke-[2]" aria-hidden="true" />
               </button>
 
               <div className="absolute inset-x-3 bottom-3 flex items-center justify-between gap-2 px-3.5 py-2 rounded-full liquid-glass">
-                <span
-                  data-testid="carousel-slide-label"
-                  className="text-xs font-medium text-[#111113] truncate"
-                >
+                <span className="text-xs font-medium text-[#111113] truncate">
                   <span className="font-[var(--font-mono)] text-[#111113]/55 mr-1.5 tabular-nums">
                     0{slideIndex + 1}/0{slides.length}
                   </span>
                   {activeSlide.label}
                 </span>
 
-                <div
-                  className="flex items-center gap-1.5 shrink-0"
-                  role="tablist"
-                  aria-label="Mockup slides"
-                >
+                <div className="flex items-center gap-1.5 shrink-0" role="tablist">
                   {slides.map((slide, idx) => (
                     <button
                       key={slide.id}
                       type="button"
                       role="tab"
                       aria-selected={idx === slideIndex}
-                      aria-label={`View slide ${idx + 1}: ${slide.label}`}
                       onClick={(e) => {
                         e.stopPropagation();
                         setSlideIndex(idx);
@@ -309,9 +314,8 @@ export function ProductModal({
                     key={slide.id}
                     type="button"
                     onClick={() => setSlideIndex(idx)}
-                    aria-label={`Select mockup ${idx + 1}: ${slide.label}`}
                     aria-pressed={isActive}
-                    className={`group relative rounded-[16px] overflow-hidden p-1 transition-all cursor-pointer text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#E61919] ${
+                    className={`group relative rounded-[16px] overflow-hidden p-1 transition-all cursor-pointer text-left ${
                       isActive
                         ? 'ring-2 ring-[#E61919] bg-white/90'
                         : 'ring-1 ring-[#111113]/10 bg-white/55 hover:bg-white/85'
@@ -340,7 +344,7 @@ export function ProductModal({
             </div>
           </div>
 
-          {/* Product Details & Direct Order Form */}
+          {/* Product Details & Courier-Ready Order Form */}
           <div className="md:col-span-6 flex flex-col justify-between gap-6 pt-1 md:pt-2 md:pr-6">
             {orderSuccess ? (
               <div className="flex flex-col items-center justify-center text-center py-8 space-y-4">
@@ -351,7 +355,7 @@ export function ProductModal({
                 <p className="text-sm text-[#111113]/70 max-w-xs leading-relaxed">
                   Thanks, <span className="font-semibold text-[#111113]">{customerName}</span>! Your order for{' '}
                   <span className="font-semibold text-[#111113]">{product.title} ({selectedSize} × {quantity})</span>{' '}
-                  has been received. We will contact you on{' '}
+                  has been saved. We will contact you on{' '}
                   <span className="font-semibold text-[#111113]">{phone}</span> soon.
                 </p>
                 <div className="w-full pt-3 space-y-2.5">
@@ -375,11 +379,11 @@ export function ProductModal({
                 </div>
               </div>
             ) : showOrderForm ? (
-              <form onSubmit={handleSubmitOrder} className="space-y-4">
+              <form onSubmit={handleSubmitOrder} className="space-y-3">
                 <div className="flex items-center justify-between">
                   <div>
                     <h2 className="font-display-heading text-xl font-extrabold text-[#111113]">
-                      Complete Your Order
+                      Delivery Details
                     </h2>
                     <p className="text-xs text-[#111113]/60 mt-0.5">
                       {product.title} · Size {selectedSize} · {formatINR(product.priceInr * quantity)}
@@ -395,51 +399,86 @@ export function ProductModal({
                 </div>
 
                 {orderError && (
-                  <div className="p-3 rounded-2xl bg-red-50 border border-red-200 text-xs text-red-700">
+                  <div className="p-2.5 rounded-xl bg-red-50 border border-red-200 text-xs text-red-700">
                     {orderError}
                   </div>
                 )}
 
-                <div className="space-y-3">
-                  <div>
-                    <label className="block text-xs font-semibold text-[#111113]/75 mb-1">
-                      Full Name *
-                    </label>
+                <div className="space-y-2.5">
+                  <input
+                    type="text"
+                    required
+                    value={customerName}
+                    onChange={(e) => setCustomerName(e.target.value)}
+                    placeholder="Full Name *"
+                    className="w-full h-10 px-3.5 rounded-xl bg-white/80 border border-[#111113]/15 text-sm text-[#111113] focus:outline-none focus:ring-2 focus:ring-[#E61919]"
+                  />
+
+                  <input
+                    type="text"
+                    required
+                    value={houseName}
+                    onChange={(e) => setHouseName(e.target.value)}
+                    placeholder="House Name / Flat No. *"
+                    className="w-full h-10 px-3.5 rounded-xl bg-white/80 border border-[#111113]/15 text-sm text-[#111113] focus:outline-none focus:ring-2 focus:ring-[#E61919]"
+                  />
+
+                  <div className="grid grid-cols-2 gap-2.5">
                     <input
                       type="text"
                       required
-                      value={customerName}
-                      onChange={(e) => setCustomerName(e.target.value)}
-                      placeholder="Enter your name"
-                      className="w-full h-11 px-4 rounded-2xl bg-white/80 border border-[#111113]/15 text-sm text-[#111113] focus:outline-none focus:ring-2 focus:ring-[#E61919]"
+                      value={place}
+                      onChange={(e) => setPlace(e.target.value)}
+                      placeholder="Place / Area *"
+                      className="w-full h-10 px-3.5 rounded-xl bg-white/80 border border-[#111113]/15 text-sm text-[#111113] focus:outline-none focus:ring-2 focus:ring-[#E61919]"
+                    />
+                    <input
+                      type="text"
+                      required
+                      value={city}
+                      onChange={(e) => setCity(e.target.value)}
+                      placeholder="City / Town *"
+                      className="w-full h-10 px-3.5 rounded-xl bg-white/80 border border-[#111113]/15 text-sm text-[#111113] focus:outline-none focus:ring-2 focus:ring-[#E61919]"
                     />
                   </div>
 
-                  <div>
-                    <label className="block text-xs font-semibold text-[#111113]/75 mb-1">
-                      Phone / WhatsApp Number *
-                    </label>
+                  <div className="grid grid-cols-2 gap-2.5">
+                    <input
+                      type="text"
+                      required
+                      value={district}
+                      onChange={(e) => setDistrict(e.target.value)}
+                      placeholder="District *"
+                      className="w-full h-10 px-3.5 rounded-xl bg-white/80 border border-[#111113]/15 text-sm text-[#111113] focus:outline-none focus:ring-2 focus:ring-[#E61919]"
+                    />
+                    <input
+                      type="text"
+                      required
+                      value={stateName}
+                      onChange={(e) => setStateName(e.target.value)}
+                      placeholder="State *"
+                      className="w-full h-10 px-3.5 rounded-xl bg-white/80 border border-[#111113]/15 text-sm text-[#111113] focus:outline-none focus:ring-2 focus:ring-[#E61919]"
+                    />
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-2.5">
+                    <input
+                      type="text"
+                      inputMode="numeric"
+                      required
+                      maxLength={6}
+                      value={pinCode}
+                      onChange={(e) => setPinCode(e.target.value.replace(/\D/g, ''))}
+                      placeholder="PIN Code *"
+                      className="w-full h-10 px-3.5 rounded-xl bg-white/80 border border-[#111113]/15 text-sm text-[#111113] focus:outline-none focus:ring-2 focus:ring-[#E61919]"
+                    />
                     <input
                       type="tel"
                       required
                       value={phone}
                       onChange={(e) => setPhone(e.target.value)}
-                      placeholder="e.g. 9876543210"
-                      className="w-full h-11 px-4 rounded-2xl bg-white/80 border border-[#111113]/15 text-sm text-[#111113] focus:outline-none focus:ring-2 focus:ring-[#E61919]"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-xs font-semibold text-[#111113]/75 mb-1">
-                      Full Delivery Address (with PIN Code) *
-                    </label>
-                    <textarea
-                      required
-                      rows={3}
-                      value={address}
-                      onChange={(e) => setAddress(e.target.value)}
-                      placeholder="House name, street, city, district, PIN"
-                      className="w-full p-3.5 rounded-2xl bg-white/80 border border-[#111113]/15 text-sm text-[#111113] focus:outline-none focus:ring-2 focus:ring-[#E61919] resize-none"
+                      placeholder="Phone Number *"
+                      className="w-full h-10 px-3.5 rounded-xl bg-white/80 border border-[#111113]/15 text-sm text-[#111113] focus:outline-none focus:ring-2 focus:ring-[#E61919]"
                     />
                   </div>
 
@@ -471,13 +510,13 @@ export function ProductModal({
                   </div>
                 </div>
 
-                <div className="pt-2 space-y-2.5">
+                <div className="pt-2 space-y-2">
                   <button
                     type="submit"
                     disabled={isSubmitting}
-                    className="w-full h-13 px-6 rounded-full crimson-pill-cta text-sm sm:text-[15px] font-semibold text-white inline-flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60"
+                    className="w-full h-12 px-6 rounded-full crimson-pill-cta text-sm font-semibold text-white inline-flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60"
                   >
-                    <ShoppingBag className="w-[18px] h-[18px]" />
+                    <ShoppingBag className="w-4 h-4" />
                     <span>
                       {isSubmitting
                         ? 'Placing Order...'
@@ -485,7 +524,7 @@ export function ProductModal({
                     </span>
                   </button>
                   <p className="text-[11px] text-[#111113]/52 text-center">
-                    No online payment required now — we will confirm delivery & payment directly with you.
+                    No online payment needed now — we will confirm delivery & payment directly with you.
                   </p>
                 </div>
               </form>
@@ -554,11 +593,7 @@ export function ProductModal({
                       </span>
                     </div>
 
-                    <div
-                      role="radiogroup"
-                      aria-label="Choose garment size"
-                      className="grid grid-cols-5 gap-2"
-                    >
+                    <div role="radiogroup" className="grid grid-cols-5 gap-2">
                       {SIZES.map((size) => {
                         const count = product.stockBySize[size] ?? 0;
                         const soldOut = count <= 0;
@@ -569,9 +604,8 @@ export function ProductModal({
                             type="button"
                             role="radio"
                             aria-checked={isSelected}
-                            aria-label={`Size ${size}, ${formatStockLabel(count)}`}
                             onClick={() => setSelectedSize(size)}
-                            className={`h-11 rounded-full text-sm font-semibold cursor-pointer whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#E61919] ${
+                            className={`h-11 rounded-full text-sm font-semibold cursor-pointer whitespace-nowrap ${
                               isSelected
                                 ? 'bg-[#111113] text-white shadow-sm'
                                 : soldOut
@@ -592,7 +626,7 @@ export function ProductModal({
                     type="button"
                     disabled={isSelectedSoldOut}
                     onClick={() => setShowOrderForm(true)}
-                    className={`w-full h-13 px-6 rounded-full crimson-pill-cta text-sm sm:text-[15px] font-semibold text-white inline-flex items-center justify-center gap-2.5 whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#111113] ${
+                    className={`w-full h-13 px-6 rounded-full crimson-pill-cta text-sm sm:text-[15px] font-semibold text-white inline-flex items-center justify-center gap-2.5 whitespace-nowrap ${
                       isSelectedSoldOut
                         ? 'opacity-45 cursor-not-allowed'
                         : 'cursor-pointer'
