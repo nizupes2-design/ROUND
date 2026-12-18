@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { ChevronLeft, ChevronRight, Instagram, X } from 'lucide-react';
+import { CheckCircle2, ChevronLeft, ChevronRight, Instagram, ShoppingBag, X } from 'lucide-react';
 import { INSTAGRAM_HANDLE, INSTAGRAM_PROFILE_URL } from '../data/products';
 import { SIZES } from '../types/store';
 import type { Product, Size } from '../types/store';
@@ -11,6 +11,9 @@ import {
   getFirstAvailableSize,
 } from '../utils/storeLogic';
 import { ResilientImage } from './ResilientImage';
+
+const SUPABASE_URL = 'https://lmrqvkfquwkdzzczwohu.supabase.co';
+const SUPABASE_ANON_KEY = 'sb_publishable_CqNbaVri11CTWShtmTGKig_V5IwtGsG';
 
 interface ProductModalProps {
   product: Product | null;
@@ -31,12 +34,26 @@ export function ProductModal({
   const [isDragging, setIsDragging] = useState(false);
   const pointerStartX = useRef<number | null>(null);
 
+  // Order form states
+  const [showOrderForm, setShowOrderForm] = useState(false);
+  const [customerName, setCustomerName] = useState('');
+  const [phone, setPhone] = useState('');
+  const [address, setAddress] = useState('');
+  const [quantity, setQuantity] = useState(1);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [orderError, setOrderError] = useState<string | null>(null);
+  const [orderSuccess, setOrderSuccess] = useState(false);
+
   useEffect(() => {
     if (!product) return;
     setSlideIndex(initialSlideIndex);
     setSelectedSize(getFirstAvailableSize(product.stockBySize, 'L'));
     setDragOffsetX(0);
     setIsDragging(false);
+    setShowOrderForm(false);
+    setOrderSuccess(false);
+    setOrderError(null);
+    setQuantity(1);
   }, [product?.id, initialSlideIndex]);
 
   useEffect(() => {
@@ -47,9 +64,9 @@ export function ProductModal({
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         onClose();
-      } else if (e.key === 'ArrowRight') {
+      } else if (e.key === 'ArrowRight' && !showOrderForm) {
         setSlideIndex((prev) => (prev + 1) % product.slides.length);
-      } else if (e.key === 'ArrowLeft') {
+      } else if (e.key === 'ArrowLeft' && !showOrderForm) {
         setSlideIndex(
           (prev) => (prev - 1 + product.slides.length) % product.slides.length
         );
@@ -61,7 +78,7 @@ export function ProductModal({
       document.body.style.overflow = prevOverflow;
       window.removeEventListener('keydown', handleKeyDown);
     };
-  }, [product, onClose]);
+  }, [product, onClose, showOrderForm]);
 
   if (!product) return null;
 
@@ -108,11 +125,54 @@ export function ProductModal({
     setDragOffsetX(0);
   };
 
-  const handleOrderNowClick = (e: React.MouseEvent<HTMLAnchorElement>) => {
-    if (isSelectedSoldOut) {
-      e.preventDefault();
+  const handleSubmitOrder = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!customerName.trim() || !phone.trim() || !address.trim()) {
+      setOrderError('Please fill in your name, phone number, and delivery address.');
       return;
     }
+
+    setIsSubmitting(true);
+    setOrderError(null);
+
+    try {
+      const totalPrice = product.priceInr * quantity;
+      const res = await fetch(`${SUPABASE_URL}/rest/v1/orders`, {
+        method: 'POST',
+        headers: {
+          apikey: SUPABASE_ANON_KEY,
+          Authorization: `Bearer ${SUPABASE_ANON_KEY}`,
+          'Content-Type': 'application/json',
+          Prefer: 'return=minimal',
+        },
+        body: JSON.stringify({
+          customer_name: customerName.trim(),
+          phone: phone.trim(),
+          address: address.trim(),
+          product_name: product.title,
+          size: selectedSize,
+          quantity,
+          price: totalPrice,
+          status: 'Pending',
+        }),
+      });
+
+      if (!res.ok) {
+        const errText = await res.text();
+        throw new Error(errText || 'Could not place order. Please try again.');
+      }
+
+      setOrderSuccess(true);
+      const orderSummary = `Order: ${product.title} | Size: ${selectedSize} | Qty: ${quantity} | Total: ${formatINR(totalPrice)} | Name: ${customerName.trim()} | Phone: ${phone.trim()}`;
+      void copyTextToClipboard(orderSummary);
+    } catch (err: any) {
+      setOrderError(err?.message || 'Something went wrong. Please try again.');
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  const handleInstagramFallback = () => {
     const orderMessage = buildInstagramOrderMessage(product, selectedSize);
     void copyTextToClipboard(orderMessage);
     onOrderCopied(orderMessage);
@@ -179,7 +239,6 @@ export function ProductModal({
                 ))}
               </div>
 
-              {/* Arrow Controls */}
               <button
                 type="button"
                 onClick={(e) => {
@@ -204,7 +263,6 @@ export function ProductModal({
                 <ChevronRight className="w-5 h-5 stroke-[2]" aria-hidden="true" />
               </button>
 
-              {/* Subtle Bottom Glass Caption & Pagination Dots */}
               <div className="absolute inset-x-3 bottom-3 flex items-center justify-between gap-2 px-3.5 py-2 rounded-full liquid-glass">
                 <span
                   data-testid="carousel-slide-label"
@@ -243,7 +301,6 @@ export function ProductModal({
               </div>
             </div>
 
-            {/* 3-Mockup Thumbnail Strip */}
             <div className="grid grid-cols-3 gap-2.5">
               {slides.map((slide, idx) => {
                 const isActive = idx === slideIndex;
@@ -283,132 +340,283 @@ export function ProductModal({
             </div>
           </div>
 
-          {/* Product Details & Instagram Direct Order Module */}
+          {/* Product Details & Direct Order Form */}
           <div className="md:col-span-6 flex flex-col justify-between gap-6 pt-1 md:pt-2 md:pr-6">
-            <div className="space-y-5">
-              <div>
-                <p
-                  className={`text-xs font-semibold tracking-wide ${
-                    product.edition === 'Limited Drop'
-                      ? 'text-[#E61919]'
-                      : 'text-[#111113]/55'
-                  }`}
-                >
-                  {product.edition}
-                </p>
-                <h2
-                  id="product-modal-title"
-                  className="mt-1.5 font-display-heading text-2xl sm:text-[28px] font-extrabold tracking-[-0.015em] leading-[1.16] text-[#111113] [text-wrap:balance]"
-                >
-                  {product.title}
+            {orderSuccess ? (
+              <div className="flex flex-col items-center justify-center text-center py-8 space-y-4">
+                <CheckCircle2 className="w-14 h-14 text-emerald-600 stroke-[1.8]" />
+                <h2 className="font-display-heading text-2xl font-extrabold text-[#111113]">
+                  Order Placed!
                 </h2>
-                <div className="mt-3 flex items-baseline gap-3">
-                  <span className="text-2xl font-bold text-[#111113] tabular-nums">
-                    {formatINR(product.priceInr)}
-                  </span>
-                  <span className="text-xs text-[#111113]/55">
-                    Direct DM order · Pan-India courier delivery
-                  </span>
-                </div>
-              </div>
-
-              {/* Garment Details */}
-              <div className="pt-4 border-t border-[#111113]/[0.08]">
-                <h3 className="text-xs font-semibold text-[#111113]/55 mb-2.5">
-                  Garment Details
-                </h3>
-                <ul className="space-y-1.5 text-sm text-[#111113]/82 leading-relaxed">
-                  {product.details.map((detail) => (
-                    <li key={detail} className="flex items-start gap-2.5">
-                      <span
-                        aria-hidden="true"
-                        className="mt-2 w-1 h-1 rounded-full bg-[#111113]/40 shrink-0"
-                      />
-                      <span>{detail}</span>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-
-              {/* Size Selector Pills & Dynamic Available Pieces Badge */}
-              <div className="pt-4 border-t border-[#111113]/[0.08]">
-                <div className="flex items-center justify-between gap-2 mb-3">
-                  <span className="text-xs font-semibold text-[#111113]/70">
-                    Select Size
-                  </span>
-                  <span
-                    data-testid="modal-size-stock"
-                    className={`text-xs font-semibold tabular-nums ${
-                      isSelectedSoldOut
-                        ? 'text-[#111113]/45'
-                        : currentSizeStock <= 2
-                          ? 'text-[#E61919]'
-                          : 'text-[#111113]/75'
-                    }`}
+                <p className="text-sm text-[#111113]/70 max-w-xs leading-relaxed">
+                  Thanks, <span className="font-semibold text-[#111113]">{customerName}</span>! Your order for{' '}
+                  <span className="font-semibold text-[#111113]">{product.title} ({selectedSize} × {quantity})</span>{' '}
+                  has been received. We will contact you on{' '}
+                  <span className="font-semibold text-[#111113]">{phone}</span> soon.
+                </p>
+                <div className="w-full pt-3 space-y-2.5">
+                  <a
+                    href={INSTAGRAM_PROFILE_URL}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    onClick={handleInstagramFallback}
+                    className="w-full h-12 px-6 rounded-full crimson-pill-cta text-sm font-semibold text-white inline-flex items-center justify-center gap-2"
                   >
-                    {formatStockLabel(currentSizeStock, selectedSize)}
-                  </span>
+                    <Instagram className="w-4 h-4" />
+                    <span>Message {INSTAGRAM_HANDLE}</span>
+                  </a>
+                  <button
+                    type="button"
+                    onClick={onClose}
+                    className="w-full h-11 rounded-full liquid-glass-control text-sm font-semibold text-[#111113] cursor-pointer"
+                  >
+                    Done
+                  </button>
+                </div>
+              </div>
+            ) : showOrderForm ? (
+              <form onSubmit={handleSubmitOrder} className="space-y-4">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <h2 className="font-display-heading text-xl font-extrabold text-[#111113]">
+                      Complete Your Order
+                    </h2>
+                    <p className="text-xs text-[#111113]/60 mt-0.5">
+                      {product.title} · Size {selectedSize} · {formatINR(product.priceInr * quantity)}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setShowOrderForm(false)}
+                    className="text-xs font-semibold text-[#E61919] cursor-pointer"
+                  >
+                    ← Back
+                  </button>
                 </div>
 
-                <div
-                  role="radiogroup"
-                  aria-label="Choose garment size"
-                  className="grid grid-cols-5 gap-2"
-                >
-                  {SIZES.map((size) => {
-                    const count = product.stockBySize[size] ?? 0;
-                    const soldOut = count <= 0;
-                    const isSelected = selectedSize === size;
-                    return (
+                {orderError && (
+                  <div className="p-3 rounded-2xl bg-red-50 border border-red-200 text-xs text-red-700">
+                    {orderError}
+                  </div>
+                )}
+
+                <div className="space-y-3">
+                  <div>
+                    <label className="block text-xs font-semibold text-[#111113]/75 mb-1">
+                      Full Name *
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      value={customerName}
+                      onChange={(e) => setCustomerName(e.target.value)}
+                      placeholder="Enter your name"
+                      className="w-full h-11 px-4 rounded-2xl bg-white/80 border border-[#111113]/15 text-sm text-[#111113] focus:outline-none focus:ring-2 focus:ring-[#E61919]"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-semibold text-[#111113]/75 mb-1">
+                      Phone / WhatsApp Number *
+                    </label>
+                    <input
+                      type="tel"
+                      required
+                      value={phone}
+                      onChange={(e) => setPhone(e.target.value)}
+                      placeholder="e.g. 9876543210"
+                      className="w-full h-11 px-4 rounded-2xl bg-white/80 border border-[#111113]/15 text-sm text-[#111113] focus:outline-none focus:ring-2 focus:ring-[#E61919]"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-semibold text-[#111113]/75 mb-1">
+                      Full Delivery Address (with PIN Code) *
+                    </label>
+                    <textarea
+                      required
+                      rows={3}
+                      value={address}
+                      onChange={(e) => setAddress(e.target.value)}
+                      placeholder="House name, street, city, district, PIN"
+                      className="w-full p-3.5 rounded-2xl bg-white/80 border border-[#111113]/15 text-sm text-[#111113] focus:outline-none focus:ring-2 focus:ring-[#E61919] resize-none"
+                    />
+                  </div>
+
+                  <div className="flex items-center justify-between pt-1">
+                    <span className="text-xs font-semibold text-[#111113]/75">
+                      Quantity
+                    </span>
+                    <div className="inline-flex items-center gap-3 liquid-glass-control rounded-full px-3 h-9">
                       <button
-                        key={size}
                         type="button"
-                        role="radio"
-                        aria-checked={isSelected}
-                        aria-label={`Size ${size}, ${formatStockLabel(count)}`}
-                        onClick={() => setSelectedSize(size)}
-                        className={`h-11 rounded-full text-sm font-semibold cursor-pointer whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#E61919] ${
-                          isSelected
-                            ? 'bg-[#111113] text-white shadow-sm'
-                            : soldOut
-                              ? 'bg-[#111113]/[0.04] text-[#111113]/35 line-through'
-                              : 'liquid-glass-control text-[#111113]'
+                        onClick={() => setQuantity((q) => Math.max(1, q - 1))}
+                        className="text-base font-bold px-1 cursor-pointer"
+                      >
+                        −
+                      </button>
+                      <span className="text-sm font-semibold tabular-nums w-4 text-center">
+                        {quantity}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setQuantity((q) => Math.min(Math.max(1, currentSizeStock), q + 1))
+                        }
+                        className="text-base font-bold px-1 cursor-pointer"
+                      >
+                        +
+                      </button>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="pt-2 space-y-2.5">
+                  <button
+                    type="submit"
+                    disabled={isSubmitting}
+                    className="w-full h-13 px-6 rounded-full crimson-pill-cta text-sm sm:text-[15px] font-semibold text-white inline-flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60"
+                  >
+                    <ShoppingBag className="w-[18px] h-[18px]" />
+                    <span>
+                      {isSubmitting
+                        ? 'Placing Order...'
+                        : `Place Order · ${formatINR(product.priceInr * quantity)}`}
+                    </span>
+                  </button>
+                  <p className="text-[11px] text-[#111113]/52 text-center">
+                    No online payment required now — we will confirm delivery & payment directly with you.
+                  </p>
+                </div>
+              </form>
+            ) : (
+              <>
+                <div className="space-y-5">
+                  <div>
+                    <p
+                      className={`text-xs font-semibold tracking-wide ${
+                        product.edition === 'Limited Drop'
+                          ? 'text-[#E61919]'
+                          : 'text-[#111113]/55'
+                      }`}
+                    >
+                      {product.edition}
+                    </p>
+                    <h2
+                      id="product-modal-title"
+                      className="mt-1.5 font-display-heading text-2xl sm:text-[28px] font-extrabold tracking-[-0.015em] leading-[1.16] text-[#111113] [text-wrap:balance]"
+                    >
+                      {product.title}
+                    </h2>
+                    <div className="mt-3 flex items-baseline gap-3">
+                      <span className="text-2xl font-bold text-[#111113] tabular-nums">
+                        {formatINR(product.priceInr)}
+                      </span>
+                      <span className="text-xs text-[#111113]/55">
+                        Direct order · Pan-India courier delivery
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="pt-4 border-t border-[#111113]/[0.08]">
+                    <h3 className="text-xs font-semibold text-[#111113]/55 mb-2.5">
+                      Garment Details
+                    </h3>
+                    <ul className="space-y-1.5 text-sm text-[#111113]/82 leading-relaxed">
+                      {product.details.map((detail) => (
+                        <li key={detail} className="flex items-start gap-2.5">
+                          <span
+                            aria-hidden="true"
+                            className="mt-2 w-1 h-1 rounded-full bg-[#111113]/40 shrink-0"
+                          />
+                          <span>{detail}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+
+                  <div className="pt-4 border-t border-[#111113]/[0.08]">
+                    <div className="flex items-center justify-between gap-2 mb-3">
+                      <span className="text-xs font-semibold text-[#111113]/70">
+                        Select Size
+                      </span>
+                      <span
+                        data-testid="modal-size-stock"
+                        className={`text-xs font-semibold tabular-nums ${
+                          isSelectedSoldOut
+                            ? 'text-[#111113]/45'
+                            : currentSizeStock <= 2
+                              ? 'text-[#E61919]'
+                              : 'text-[#111113]/75'
                         }`}
                       >
-                        {size}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-            </div>
+                        {formatStockLabel(currentSizeStock, selectedSize)}
+                      </span>
+                    </div>
 
-            {/* Single Prominent Instagram Order Now CTA */}
-            <div className="pt-4 border-t border-[#111113]/[0.08] space-y-3">
-              <a
-                href={isSelectedSoldOut ? undefined : INSTAGRAM_PROFILE_URL}
-                target="_blank"
-                rel="noopener noreferrer"
-                aria-disabled={isSelectedSoldOut}
-                onClick={handleOrderNowClick}
-                data-testid="order-now-instagram-cta"
-                className={`w-full h-13 px-6 rounded-full crimson-pill-cta text-sm sm:text-[15px] font-semibold text-white inline-flex items-center justify-center gap-2.5 whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#111113] ${
-                  isSelectedSoldOut
-                    ? 'opacity-45 pointer-events-none'
-                    : 'cursor-pointer'
-                }`}
-              >
-                <Instagram className="w-[18px] h-[18px] stroke-[2.1]" aria-hidden="true" />
-                <span>{isSelectedSoldOut ? 'Sold Out' : 'Order Now'}</span>
-              </a>
-              <p className="text-[11px] leading-relaxed text-[#111113]/52 text-center">
-                Copies your order message &amp; opens{' '}
-                <span className="font-semibold text-[#111113]/75">
-                  {INSTAGRAM_HANDLE}
-                </span>{' '}
-                — just paste and send your address for courier delivery.
-              </p>
-            </div>
+                    <div
+                      role="radiogroup"
+                      aria-label="Choose garment size"
+                      className="grid grid-cols-5 gap-2"
+                    >
+                      {SIZES.map((size) => {
+                        const count = product.stockBySize[size] ?? 0;
+                        const soldOut = count <= 0;
+                        const isSelected = selectedSize === size;
+                        return (
+                          <button
+                            key={size}
+                            type="button"
+                            role="radio"
+                            aria-checked={isSelected}
+                            aria-label={`Size ${size}, ${formatStockLabel(count)}`}
+                            onClick={() => setSelectedSize(size)}
+                            className={`h-11 rounded-full text-sm font-semibold cursor-pointer whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#E61919] ${
+                              isSelected
+                                ? 'bg-[#111113] text-white shadow-sm'
+                                : soldOut
+                                  ? 'bg-[#111113]/[0.04] text-[#111113]/35 line-through'
+                                  : 'liquid-glass-control text-[#111113]'
+                            }`}
+                          >
+                            {size}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                </div>
+
+                <div className="pt-4 border-t border-[#111113]/[0.08] space-y-2.5">
+                  <button
+                    type="button"
+                    disabled={isSelectedSoldOut}
+                    onClick={() => setShowOrderForm(true)}
+                    className={`w-full h-13 px-6 rounded-full crimson-pill-cta text-sm sm:text-[15px] font-semibold text-white inline-flex items-center justify-center gap-2.5 whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#111113] ${
+                      isSelectedSoldOut
+                        ? 'opacity-45 cursor-not-allowed'
+                        : 'cursor-pointer'
+                    }`}
+                  >
+                    <ShoppingBag className="w-[18px] h-[18px] stroke-[2.1]" aria-hidden="true" />
+                    <span>{isSelectedSoldOut ? 'Sold Out' : 'Order Now'}</span>
+                  </button>
+                  <p className="text-[11px] leading-relaxed text-[#111113]/52 text-center">
+                    Place your order directly here, or message{' '}
+                    <a
+                      href={INSTAGRAM_PROFILE_URL}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      onClick={handleInstagramFallback}
+                      className="font-semibold text-[#111113]/75 underline"
+                    >
+                      {INSTAGRAM_HANDLE}
+                    </a>{' '}
+                    on Instagram.
+                  </p>
+                </div>
+              </>
+            )}
           </div>
         </div>
       </div>
