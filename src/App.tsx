@@ -27,8 +27,48 @@ export default function App() {
   } | null>(null);
   const toastTimerRef = useRef<number | null>(null);
 
+  // Live Site Settings from Admin Panel
+  const [bannerUrl, setBannerUrl] = useState<string | null>(null);
+  const [heroTitle, setHeroTitle] = useState<string>('Oversized Streetwear Essentials');
+  const [heroSubtitle, setHeroSubtitle] = useState<string>('Heavyweight 260 GSM');
+  const [igHandle, setIgHandle] = useState<string>(INSTAGRAM_HANDLE);
+  const [igUrl, setIgUrl] = useState<string>(INSTAGRAM_PROFILE_URL);
+
   useEffect(() => {
     let isMounted = true;
+
+    async function fetchSiteSettings() {
+      try {
+        const res = await fetch(
+          `${SUPABASE_URL}/rest/v1/site_settings?select=banner_url,hero_title,hero_subtitle,instagram_handle&id=eq.1`,
+          {
+            headers: {
+              apikey: SUPABASE_ANON_KEY,
+              Authorization: `Bearer ${SUPABASE_ANON_KEY}`,
+            },
+          }
+        );
+
+        if (!res.ok) return;
+        const rows = await res.json();
+        if (!isMounted || !Array.isArray(rows) || rows.length === 0) return;
+
+        const settings = rows[0];
+        if (settings.banner_url) setBannerUrl(settings.banner_url);
+        else setBannerUrl(null);
+        if (settings.hero_title) setHeroTitle(settings.hero_title);
+        if (settings.hero_subtitle) setHeroSubtitle(settings.hero_subtitle);
+        if (settings.instagram_handle) {
+          const handle = String(settings.instagram_handle).replace(/^@/, '').trim();
+          if (handle) {
+            setIgHandle(`@${handle}`);
+            setIgUrl(`https://www.instagram.com/${handle}/`);
+          }
+        }
+      } catch (err) {
+        console.error('Could not load live site settings:', err);
+      }
+    }
 
     async function fetchLiveProducts() {
       try {
@@ -69,16 +109,19 @@ export default function App() {
             stockBySize: row.stock || { S: 0, M: 0, L: 0, XL: 0, XXL: 0 },
             slides: [
               {
+                id: `${row.id}-hero`,
                 src: hero,
                 alt: `${productTitle} — Studio Hero View`,
                 label: '01 · Studio Front',
               },
               {
+                id: `${row.id}-lookbook`,
                 src: lookbook,
                 alt: `${productTitle} — Lookbook Back View`,
                 label: '02 · Lookbook Back Artwork',
               },
               {
+                id: `${row.id}-flatlay`,
                 src: flatlay,
                 alt: `${productTitle} — Flat-Lay & Packaging`,
                 label: '03 · Flat-Lay & Brand Box',
@@ -93,7 +136,9 @@ export default function App() {
       }
     }
 
+    fetchSiteSettings();
     fetchLiveProducts();
+
     return () => {
       isMounted = false;
     };
@@ -167,6 +212,19 @@ export default function App() {
         </div>
       </div>
 
+      {/* Dynamic Promo Banner (Admin Controlled — Clean, No Buttons) */}
+      {bannerUrl && (
+        <section className="mx-auto w-full max-w-[1200px] px-4 sm:px-6 pt-5 sm:pt-7 reveal-up">
+          <div className="liquid-glass rounded-[22px] sm:rounded-[28px] p-1.5 sm:p-2 overflow-hidden shadow-sm">
+            <img
+              src={bannerUrl}
+              alt="ROUND Special Promotion"
+              className="w-full h-auto max-h-[380px] object-cover rounded-[16px] sm:rounded-[22px]"
+            />
+          </div>
+        </section>
+      )}
+
       <main className="flex-1">
         <section
           id="collection"
@@ -180,7 +238,7 @@ export default function App() {
                 <span className="live-pulse-dot" aria-hidden="true" />
                 <span className="font-semibold text-[#E61919]">Drop 01 Live</span>
                 <span aria-hidden="true">·</span>
-                <span>Heavyweight 260 GSM</span>
+                <span>{heroSubtitle}</span>
                 <span aria-hidden="true">·</span>
                 <span className="tabular-nums font-semibold text-[#111113]/80">
                   {totalDropPieces}{' '}
@@ -191,7 +249,7 @@ export default function App() {
                 id="storefront-heading"
                 className="mt-2 font-display-heading text-3xl sm:text-[42px] font-black tracking-[-0.015em] leading-[1.08] text-[#111113] [text-wrap:balance]"
               >
-                Oversized Streetwear Essentials
+                {heroTitle}
               </h1>
             </div>
 
@@ -325,12 +383,12 @@ export default function App() {
           </div>
           <div className="flex items-center gap-4 text-xs text-[#111113]/50">
             <a
-              href={INSTAGRAM_PROFILE_URL}
+              href={igUrl}
               target="_blank"
               rel="noopener noreferrer"
               className="font-semibold text-[#111113]/75 hover:text-[#E61919] transition-colors"
             >
-              {INSTAGRAM_HANDLE}
+              {igHandle}
             </a>
             <span aria-hidden="true">·</span>
             <p>© {new Date().getFullYear()} ROUND Studio.</p>
