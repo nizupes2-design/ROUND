@@ -7,6 +7,7 @@ import { ProductModal } from './components/ProductModal';
 import { ResilientImage } from './components/ResilientImage';
 import { RoundLogo } from './components/RoundLogo';
 import { Toast } from './components/Toast';
+import { TrackOrderModal } from './components/TrackOrderModal';
 import { INSTAGRAM_HANDLE, INSTAGRAM_PROFILE_URL, PRODUCTS as STATIC_PRODUCTS } from './data/products';
 import type { EditionTag, Product } from './types/store';
 import { getTotalStock } from './utils/storeLogic';
@@ -27,12 +28,25 @@ export default function App() {
   } | null>(null);
   const toastTimerRef = useRef<number | null>(null);
 
+  // Track Order Modal State
+  const [trackModalOpen, setTrackModalOpen] = useState(false);
+  const [initialTrackId, setInitialTrackId] = useState('');
+
   // Live Site Settings from Admin Panel
   const [bannerUrl, setBannerUrl] = useState<string | null>(null);
   const [heroTitle, setHeroTitle] = useState<string>('Oversized Streetwear Essentials');
   const [heroSubtitle, setHeroSubtitle] = useState<string>('Heavyweight 260 GSM');
   const [igHandle, setIgHandle] = useState<string>(INSTAGRAM_HANDLE);
   const [igUrl, setIgUrl] = useState<string>(INSTAGRAM_PROFILE_URL);
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const trackId = params.get('track');
+    if (trackId) {
+      setInitialTrackId(trackId);
+      setTrackModalOpen(true);
+    }
+  }, []);
 
   useEffect(() => {
     let isMounted = true;
@@ -382,6 +396,14 @@ export default function App() {
             </span>
           </div>
           <div className="flex items-center gap-4 text-xs text-[#111113]/50">
+            <button
+              type="button"
+              onClick={() => setTrackModalOpen(true)}
+              className="font-semibold text-[#E61919] hover:underline cursor-pointer"
+            >
+              Track Order
+            </button>
+            <span aria-hidden="true">·</span>
             <a
               href={igUrl}
               target="_blank"
@@ -401,6 +423,14 @@ export default function App() {
         initialSlideIndex={modalInitialSlide}
         onClose={() => setActiveProductId(null)}
         onOrderCopied={handleOrderCopied}
+      />
+
+      <TrackOrderModal
+        isOpen={trackModalOpen}
+        onClose={() => setTrackModalOpen(false)}
+        supabaseUrl={SUPABASE_URL}
+        supabaseAnonKey={SUPABASE_ANON_KEY}
+        initialOrderId={initialTrackId}
       />
 
       <Toast message={toastState?.message ?? null} detail={toastState?.detail} />
